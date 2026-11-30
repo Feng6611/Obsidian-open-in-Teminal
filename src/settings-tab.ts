@@ -1,7 +1,16 @@
-import { App, Platform, Plugin, PluginSettingTab, Setting } from 'obsidian';
-import { defaultTerminalApp, getCurrentTerminalApp, type OpenInTerminalSettings, setCurrentTerminalApp } from './settings';
+import { homedir } from 'os';
+import { App, FileSystemAdapter, Platform, Plugin, PluginSettingTab, Setting } from 'obsidian';
+import {
+  defaultTerminalApp,
+  getCurrentCustomStartFolder,
+  getCurrentTerminalApp,
+  type OpenInTerminalSettings,
+  setCurrentCustomStartFolder,
+  setCurrentTerminalApp
+} from './settings';
 import { optionalLaunchTargets } from './targets';
-import { buildNotePrompt } from './note-context';
+import { resolveLaunchPath } from './paths';
+import { buildNotePrompt, resolveNoteDisplayPath } from './note-context';
 
 type SettingsHost = Plugin & {
   pluginSettings: OpenInTerminalSettings;
@@ -19,14 +28,30 @@ export class OpenInTerminalSettingTab extends PluginSettingTab {
 
   private updatePreview() {
     const settings = this.plugin.pluginSettings;
-    const note = this.app.workspace.getActiveFile()?.path;
-    this.preview?.setDesc(buildNotePrompt(settings, note) ?? (settings.enableNoteContext ? 'Open a note to preview its prompt.' : 'Note context is disabled.'));
+    const activeFile = this.app.workspace.getActiveFile();
+    let noteDisplayPath = activeFile?.path;
+    const adapter = this.app.vault.adapter;
+    if (activeFile && adapter instanceof FileSystemAdapter) {
+      const vaultPath = adapter.getBasePath();
+      const { path: launchDir } = resolveLaunchPath(
+        vaultPath,
+        settings.startFolder,
+        activeFile.parent?.path,
+        getCurrentCustomStartFolder(settings.customStartFolder),
+        homedir()
+      );
+      noteDisplayPath = resolveNoteDisplayPath(vaultPath, launchDir, activeFile.path);
+    }
+    this.preview?.setDesc(
+      buildNotePrompt(settings, noteDisplayPath) ??
+        (settings.enableNoteContext ? 'Open a note to preview its prompt.' : 'Note context is disabled.')
+    );
   }
 
   getSettingDefinitions(): Definition[] {
     const settings = this.plugin.pluginSettings;
     const toggle = (name: string, desc: string, key: keyof Pick<OpenInTerminalSettings,
-      'openAtCurrentNoteFolder' | 'reuseExistingMacApp' | 'enableWslOnWindows' | 'enableNoteContext'>): Definition => ({
+      'reuseExistingMacApp' | 'enableWslOnWindows' | 'enableNoteContext'>): Definition => ({
       name, desc, render: row => { row.addToggle(control => control.setValue(settings[key]).onChange(async value => {
         settings[key] = value;
         await this.plugin.saveSettings();
@@ -40,7 +65,39 @@ export class OpenInTerminalSettingTab extends PluginSettingTab {
         settings.terminalApp = setCurrentTerminalApp(settings.terminalApp,value);
         await this.plugin.saveSettings();
       })); }
-    }, toggle("Open at current note's folder", 'Use the active note folder; fall back to the vault root when no note is open.', 'openAtCurrentNoteFolder')];
+    }, {
+      name: 'Start folder',
+      desc: 'Where the terminal and CLI tools open. Git commands always run at the vault root.',
+      render: row => {
+        row.addDropdown(control => control
+          .addOptions({
+            vault: 'Vault root',
+            note: "Current note's folder",
+            custom: 'Custom folder'
+          })
+          .setValue(settings.startFolder)
+          .onChange(async value => {
+            if (value === 'vault' || value === 'note' || value === 'custom') {
+              settings.startFolder = value;
+              await this.plugin.saveSettings();
+              this.updatePreview();
+            }
+          }));
+      }
+    }, {
+      name: 'Custom folder',
+      desc: 'Used when Start folder is Custom folder. Absolute path, ~/ for your home folder, or a path relative to the vault root. Saved separately for each operating system.',
+      render: row => {
+        row.addText(control => control
+          .setPlaceholder('~/projects')
+          .setValue(getCurrentCustomStartFolder(settings.customStartFolder))
+          .onChange(async value => {
+            settings.customStartFolder = setCurrentCustomStartFolder(settings.customStartFolder, value);
+            await this.plugin.saveSettings();
+            this.updatePreview();
+          }));
+      }
+    }];
     if (Platform.isMacOS) definitions.push(toggle('Reuse existing terminal instance', 'Open a new window in the running app instead of a separate application instance.', 'reuseExistingMacApp'));
     if (Platform.isWin) definitions.push(toggle('Use WSL for commands', 'Run CLI tools and Git inside WSL on Windows.', 'enableWslOnWindows'));
     definitions.push(toggle('Include current note in prompt', 'Start an interactive CLI session with the current note path and your instructions. The CLI may begin responding immediately.', 'enableNoteContext'));

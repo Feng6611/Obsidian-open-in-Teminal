@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.12.0
+
+- Add a Start folder setting with Vault root, Current note's folder and Custom folder options (#23).
+- Store the custom start folder per OS and support absolute paths, `~/` home paths and vault-relative paths.
+- Fall back to the vault root with a notice when a custom start folder is blank or not found; Git commands stay at the vault root.
+- Derive note context prompt paths from the launch folder and show the same path in the settings preview.
+- Migrate the legacy "Open at current note's folder" toggle automatically.
+
 ## 0.11.4
 
 - Fix WSL launches failing with `--cd: command not found` by keeping option tokens unquoted.

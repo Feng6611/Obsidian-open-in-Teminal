@@ -30,7 +30,7 @@ Your vault is a folder of Markdown files, which is exactly what coding agents an
 
 ## Features
 
-- **Open the vault in your terminal**: one command opens your terminal at the vault root, or at the folder of the active note.
+- **Open the vault in your terminal**: one command opens your terminal at the vault root, the active note's folder, or a custom start folder.
 - **Launch coding agents in your vault**: dedicated commands for Claude Code, Codex CLI, GitHub Copilot, Cursor CLI, Gemini CLI and OpenCode. Turn on only the ones you use.
 - **Pass the active note to your agent**: optionally include the current note path in the prompt, with your own prefix and suffix text and a live preview.
 - **One-command Git**: `Git: commit and push` and `Git: pull` run from the vault root.
@@ -83,7 +83,8 @@ Except for **Open in terminal**, every command stays off until you enable it in 
 </p>
 
 - **Terminal application**: the executable name or path, such as `Terminal` or `iTerm` on macOS, `powershell` or `cmd.exe` on Windows, `gnome-terminal` or `alacritty` on Linux. Leave blank for the platform default. Do not include command-line arguments.
-- **Open at current note's folder**: uses the active note's folder as the working directory; falls back to the vault root when no note is open.
+- **Start folder**: chooses where the terminal and coding agents open — the vault root, the current note's folder, or a custom folder. Git commands always run at the vault root.
+- **Custom folder**: path used when **Start folder** is **Custom folder**. Accepts an absolute path, `~/` for your home folder, or a path relative to the vault root, saved per OS.
 - **Include current note in prompt**: off by default. When on, coding agents launch with your prefix, the note path and your suffix combined into one prompt. Terminal and Git commands never receive this prompt.
 - **Reuse existing terminal instance** (macOS): reuses the running terminal app; turn off to launch a new instance.
 - **Coding agents**: toggles for each agent command.

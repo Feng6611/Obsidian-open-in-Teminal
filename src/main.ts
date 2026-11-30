@@ -1,11 +1,13 @@
 import { spawn } from 'child_process';
+import { homedir } from 'os';
 import { FileSystemAdapter, Notice, Platform, Plugin } from 'obsidian';
 
-import { buildNotePrompt, promptArguments } from './note-context';
+import { buildNotePrompt, promptArguments, resolveNoteDisplayPath } from './note-context';
 import { buildGitProbe, buildLaunchCommand, getPlatformSummary, type LaunchAction, type LaunchCommand } from './launcher';
 import { logger } from './logger';
 import {
   DEFAULT_SETTINGS,
+  getCurrentCustomStartFolder,
   getCurrentTerminalApp,
   normalizeSettings,
   type OpenInTerminalSettings
@@ -41,11 +43,26 @@ export default class OpenInTerminalPlugin extends Plugin {
             else void this.runGitPull();
           } else {
             this.runLaunchCommand(() => {
-              const prompt = buildNotePrompt(this.pluginSettings, this.app.workspace.getActiveFile()?.path);
-              const action: LaunchAction | undefined = target.toolCommand
-                ? { kind: 'tool', executable: target.toolCommand, args: promptArguments(target.toolCommand, prompt) }
+              if (!target.toolCommand) {
+                return this.composeLaunchCommand();
+              }
+              const adapter = this.app.vault.adapter;
+              if (!(adapter instanceof FileSystemAdapter)) {
+                return null;
+              }
+              const vaultPath = adapter.getBasePath();
+              const launchPath = this.getLaunchPath(vaultPath);
+              const activeFile = this.app.workspace.getActiveFile();
+              const noteDisplayPath = activeFile
+                ? resolveNoteDisplayPath(vaultPath, launchPath, activeFile.path)
                 : undefined;
-              return this.composeLaunchCommand(action);
+              const prompt = buildNotePrompt(this.pluginSettings, noteDisplayPath);
+              const action: LaunchAction = {
+                kind: 'tool',
+                executable: target.toolCommand,
+                args: promptArguments(target.toolCommand, prompt)
+              };
+              return this.composeLaunchCommand(action, false, launchPath);
             }, target.commandName);
           }
           return true;
@@ -55,13 +72,17 @@ export default class OpenInTerminalPlugin extends Plugin {
     }
   }
 
-  private composeLaunchCommand(action?: LaunchAction, useVaultRoot = false): LaunchCommand | null {
+  private composeLaunchCommand(
+    action?: LaunchAction,
+    useVaultRoot = false,
+    resolvedLaunchPath?: string
+  ): LaunchCommand | null {
     const adapter = this.app.vault.adapter;
     if (!(adapter instanceof FileSystemAdapter)) {
       return null;
     }
     const vaultPath = adapter.getBasePath();
-    const launchPath = useVaultRoot ? vaultPath : this.getLaunchPath(vaultPath);
+    const launchPath = useVaultRoot ? vaultPath : (resolvedLaunchPath ?? this.getLaunchPath(vaultPath));
     const terminalApp = getCurrentTerminalApp(this.pluginSettings.terminalApp);
     const launchCommand = buildLaunchCommand(terminalApp, launchPath, action, {
       useWslOnWindows: this.pluginSettings.enableWslOnWindows,
@@ -80,11 +101,17 @@ export default class OpenInTerminalPlugin extends Plugin {
 
   private getLaunchPath(vaultPath: string): string {
     const activeFile = this.app.workspace.getActiveFile();
-    return resolveLaunchPath(
+    const result = resolveLaunchPath(
       vaultPath,
-      this.pluginSettings.openAtCurrentNoteFolder,
-      activeFile?.parent?.path
+      this.pluginSettings.startFolder,
+      activeFile?.parent?.path,
+      getCurrentCustomStartFolder(this.pluginSettings.customStartFolder),
+      homedir()
     );
+    if (result.warning) {
+      new Notice(result.warning);
+    }
+    return result.path;
   }
 
   private runLaunchCommand(buildCommand: () => LaunchCommand | null, label: string) {

@@ -1,10 +1,25 @@
-import { posix } from 'path';
+import { isAbsolute, relative, resolve, sep } from 'path';
 import type { OpenInTerminalSettings } from './settings';
 
-export const buildNotePrompt = (settings: OpenInTerminalSettings, notePath?: string): string | undefined => {
-  if (!settings.enableNoteContext || !notePath) return undefined;
-  const path = settings.openAtCurrentNoteFolder ? posix.basename(notePath) : notePath;
-  return `${settings.promptPrefix}${path}${settings.promptSuffix}`;
+export const resolveNoteDisplayPath = (
+  vaultPath: string,
+  launchDir: string,
+  notePath: string
+): string => {
+  const absoluteNote = resolve(vaultPath, notePath);
+  const rel = relative(resolve(launchDir), absoluteNote);
+  if (!rel || rel === '..' || rel.startsWith(`..${sep}`) || isAbsolute(rel)) {
+    return absoluteNote;
+  }
+  return rel.split(sep).join('/');
+};
+
+export const buildNotePrompt = (
+  settings: OpenInTerminalSettings,
+  noteDisplayPath?: string
+): string | undefined => {
+  if (!settings.enableNoteContext || !noteDisplayPath) return undefined;
+  return `${settings.promptPrefix}${noteDisplayPath}${settings.promptSuffix}`;
 };
 
 export const promptArguments = (tool: string, prompt?: string): string[] => {

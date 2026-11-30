@@ -61,33 +61,64 @@ async function main() {
   console.log('PASS lifecycle, persisted settings, unique commands and toggle/dispatch behavior');
 
   plugin.pluginSettings=settings.normalizeSettings({openAtCurrentNoteFolder:true,enableNoteContext:true});
+  assert.equal(plugin.pluginSettings.startFolder,'note');
   const normal=plugin.composeLaunchCommand();
   assert.equal(normal.cwd,path.join(os.tmpdir(),'Projects'));
   const git=plugin.composeLaunchCommand({kind:'git',action:'pull'},true);
   assert.equal(git.cwd,os.tmpdir(),'Git must remain at vault root');
+
+  const customDir=fs.mkdtempSync(path.join(os.tmpdir(),'oit-custom-'));
+  try {
+    plugin.pluginSettings=settings.normalizeSettings({startFolder:'custom',customStartFolder:{linux:customDir},enableNoteContext:true,enableClaude:true});
+    const customLaunch=plugin.composeLaunchCommand();
+    assert.equal(customLaunch.cwd,customDir,'custom start folder must set command cwd');
+    let dispatched=null;
+    plugin.runLaunchCommand=(build)=>{dispatched=build();};
+    const claudeCommand=plugin.commands.find(c=>c.id==='open-claude');
+    claudeCommand.checkCallback(false);
+    assert.equal(dispatched.cwd,customDir,'CLI tool command must use custom start folder cwd');
+    assert(dispatched.args.at(-1).includes(`'claude' '--' 'Read ${path.resolve(os.tmpdir(),'Projects/note.md')}. If there are todos, propose a plan to handle them one at a time.'`));
+    const customGit=plugin.composeLaunchCommand({kind:'git',action:'pull'},true);
+    assert.equal(customGit.cwd,os.tmpdir(),'Git must remain at vault root when custom start folder is active');
+    const noticesBeforeMissing=notices.length;
+    plugin.pluginSettings=settings.normalizeSettings({startFolder:'custom',customStartFolder:{linux:path.join(customDir,'missing')},enableNoteContext:true,enableClaude:true});
+    claudeCommand.checkCallback(false);
+    assert.equal(dispatched.cwd,os.tmpdir(),'missing custom start folder must fall back to vault root');
+    assert.equal(notices.length,noticesBeforeMissing+1,'missing custom start folder must show exactly one notice');
+    delete plugin.runLaunchCommand;
+  } finally { fs.rmSync(customDir,{recursive:true,force:true}); }
+
   for (const state of ['linux','macos','win']) {
     Object.assign(platform,{isMacOS:state==='macos',isWin:state==='win',isLinux:state==='linux'});
     const tab=new OpenInTerminalSettingTab(plugin.app,plugin);
     const definitions=tab.getSettingDefinitions();
     const names=definitions.map(d=>d.name);
     assert.equal(new Set(names).size,names.length);
+    assert.equal(names.includes('Start folder'),true);
+    assert.equal(names.includes('Custom folder'),true);
     assert.equal(names.includes('Use WSL for commands'),state==='win');
     assert.equal(names.includes('Reuse existing terminal instance'),state==='macos');
     let rows=0;
+    const descs=[];
     obsidian.Setting=class {
       constructor(){ rows++; this.controlEl={addClass(){}}; }
-      setName(){return this;} setDesc(){return this;}
+      setName(){return this;} setDesc(text){descs.push(text);return this;}
       addToggle(fn){fn(this);return this;} addText(fn){fn(this);return this;} addTextArea(fn){fn(this);return this;}
+      addDropdown(fn){fn(this);return this;} addOption(){return this;} addOptions(){return this;}
       addButton(fn){fn(this);return this;} setButtonText(){return this;} onClick(){return this;}
       setValue(){return this;} setPlaceholder(){return this;} onChange(){return this;}
     };
     let emptied=false;
     tab.containerEl={empty:()=>{emptied=true;}};
+    const noticesBeforePreview=notices.length;
+    plugin.pluginSettings=settings.normalizeSettings({startFolder:'custom',customStartFolder:{[state]:path.join(os.tmpdir(),'missing')},enableNoteContext:true});
     tab.display();
     assert(emptied);assert.equal(rows,definitions.length + 1,'Support row renders after settings');
+    assert.equal(notices.length,noticesBeforePreview,'preview must not show a Notice');
+    assert(descs.includes('Read Projects/note.md. If there are todos, propose a plan to handle them one at a time.'));
     tab.hide();assert.equal(tab.preview,undefined);
   }
-  console.log('PASS note/Git directory routing and legacy settings rendering on all platforms');
+  console.log('PASS note/custom/Git directory routing and legacy settings rendering on all platforms');
 
   Object.assign(platform,{isMacOS:false,isWin:true,isLinux:false});
   for (const outcome of ['success','nonzero','signal','error','throw']) {

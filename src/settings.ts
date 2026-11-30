@@ -2,15 +2,18 @@ import { Platform } from 'obsidian';
 
 type DesktopPlatform = 'win' | 'macos' | 'linux';
 
-type TerminalAppByPlatform = {
+export type PerPlatformString = {
   win?: string;
   macos?: string;
   linux?: string;
 };
 
+export type StartFolderMode = 'vault' | 'note' | 'custom';
+
 export interface OpenInTerminalSettings {
-  terminalApp: TerminalAppByPlatform;
-  openAtCurrentNoteFolder: boolean;
+  terminalApp: PerPlatformString;
+  startFolder: StartFolderMode;
+  customStartFolder: PerPlatformString;
   enableNoteContext: boolean;
   promptPrefix: string;
   promptSuffix: string;
@@ -28,19 +31,28 @@ export interface OpenInTerminalSettings {
 }
 
 
+const hasControlCharacters = (value: string): boolean => {
+  for (let i = 0; i < value.length; i++) {
+    const code = value.charCodeAt(i);
+    if (code < 32 || code === 127) {
+      return true;
+    }
+  }
+  return false;
+};
+
 /** Reject empty names and control characters (including newlines); allow custom paths. */
 export const isValidTerminalExecutable = (value: string): boolean => {
   const trimmed = value.trim();
-  if (!trimmed) {
-    return false;
+  return Boolean(trimmed) && !hasControlCharacters(trimmed);
+};
+
+const sanitizeCustomStartFolder = (value: string): string => {
+  const trimmed = value.trim();
+  if (!trimmed || hasControlCharacters(trimmed)) {
+    return '';
   }
-  for (let i = 0; i < trimmed.length; i++) {
-    const code = trimmed.charCodeAt(i);
-    if (code < 32 || code === 127) {
-      return false;
-    }
-  }
-  return true;
+  return trimmed;
 };
 
 export const defaultTerminalApp = (): string => {
@@ -75,7 +87,7 @@ const getCurrentDesktopPlatform = (): DesktopPlatform | null => {
   return null;
 };
 
-const buildDefaultTerminalAppSetting = (): TerminalAppByPlatform => {
+const buildDefaultTerminalAppSetting = (): PerPlatformString => {
   const platform = getCurrentDesktopPlatform();
   const app = defaultTerminalApp();
   if (!platform) {
@@ -86,7 +98,8 @@ const buildDefaultTerminalAppSetting = (): TerminalAppByPlatform => {
 
 export const DEFAULT_SETTINGS: OpenInTerminalSettings = {
   terminalApp: buildDefaultTerminalAppSetting(),
-  openAtCurrentNoteFolder: false,
+  startFolder: 'vault',
+  customStartFolder: {},
   enableNoteContext: false,
   promptPrefix: 'Read ',
   promptSuffix: '. If there are todos, propose a plan to handle them one at a time.',
@@ -110,8 +123,8 @@ const isRecord = (value: unknown): value is UnknownRecord =>
 
 const normalizeTerminalAppSetting = (
   value: unknown,
-  fallback: TerminalAppByPlatform
-): TerminalAppByPlatform => {
+  fallback: PerPlatformString
+): PerPlatformString => {
   const platform = getCurrentDesktopPlatform();
   if (typeof value === 'string') {
     if (!platform) {
@@ -122,7 +135,7 @@ const normalizeTerminalAppSetting = (
   }
 
   if (isRecord(value)) {
-    const next: TerminalAppByPlatform = {};
+    const next: PerPlatformString = {};
     if (typeof value.win === 'string') {
       const trimmed = value.win.trim();
       next.win = isValidTerminalExecutable(trimmed) ? trimmed : '';
@@ -141,6 +154,26 @@ const normalizeTerminalAppSetting = (
   return { ...fallback };
 };
 
+const normalizeCustomStartFolderSetting = (value: unknown): PerPlatformString => {
+  if (!isRecord(value)) {
+    return {};
+  }
+  const next: PerPlatformString = {};
+  for (const key of ['win', 'macos', 'linux'] as const) {
+    if (typeof value[key] === 'string') {
+      next[key] = sanitizeCustomStartFolder(value[key]);
+    }
+  }
+  return next;
+};
+
+const normalizeStartFolder = (source: UnknownRecord): StartFolderMode => {
+  if (source.startFolder === 'vault' || source.startFolder === 'note' || source.startFolder === 'custom') {
+    return source.startFolder;
+  }
+  return source.openAtCurrentNoteFolder === true ? 'note' : DEFAULT_SETTINGS.startFolder;
+};
+
 const readBoolean = (value: unknown, fallback: boolean): boolean =>
   typeof value === 'boolean' ? value : fallback;
 
@@ -151,10 +184,8 @@ export const normalizeSettings = (stored: unknown): OpenInTerminalSettings => {
     promptPrefix: typeof source.promptPrefix === 'string' ? source.promptPrefix : DEFAULT_SETTINGS.promptPrefix,
     promptSuffix: typeof source.promptSuffix === 'string' ? source.promptSuffix : DEFAULT_SETTINGS.promptSuffix,
     terminalApp: normalizeTerminalAppSetting(source.terminalApp, DEFAULT_SETTINGS.terminalApp),
-    openAtCurrentNoteFolder: readBoolean(
-      source.openAtCurrentNoteFolder,
-      DEFAULT_SETTINGS.openAtCurrentNoteFolder
-    ),
+    startFolder: normalizeStartFolder(source),
+    customStartFolder: normalizeCustomStartFolderSetting(source.customStartFolder),
     reuseExistingMacApp: readBoolean(
       source.reuseExistingMacApp,
       DEFAULT_SETTINGS.reuseExistingMacApp
@@ -181,7 +212,7 @@ export const normalizeSettings = (stored: unknown): OpenInTerminalSettings => {
   };
 };
 
-export const getCurrentTerminalApp = (terminalApp: TerminalAppByPlatform): string => {
+export const getCurrentTerminalApp = (terminalApp: PerPlatformString): string => {
   const platform = getCurrentDesktopPlatform();
   if (!platform) {
     return '';
@@ -190,9 +221,9 @@ export const getCurrentTerminalApp = (terminalApp: TerminalAppByPlatform): strin
 };
 
 export const setCurrentTerminalApp = (
-  terminalApp: TerminalAppByPlatform,
+  terminalApp: PerPlatformString,
   value: string
-): TerminalAppByPlatform => {
+): PerPlatformString => {
   const platform = getCurrentDesktopPlatform();
   if (!platform) {
     return { ...terminalApp };
@@ -201,5 +232,29 @@ export const setCurrentTerminalApp = (
   return {
     ...terminalApp,
     [platform]: isValidTerminalExecutable(trimmed) ? trimmed : ''
+  };
+};
+
+export const getCurrentCustomStartFolder = (customStartFolder: PerPlatformString): string => {
+  const platform = getCurrentDesktopPlatform();
+  if (!platform) {
+    return '';
+  }
+  const raw = customStartFolder[platform];
+  return typeof raw === 'string' ? sanitizeCustomStartFolder(raw) : '';
+};
+
+export const setCurrentCustomStartFolder = (
+  customStartFolder: PerPlatformString,
+  value: string
+): PerPlatformString => {
+  const platform = getCurrentDesktopPlatform();
+  if (!platform) {
+    return { ...customStartFolder };
+  }
+  const sanitized = typeof value === 'string' ? sanitizeCustomStartFolder(value) : '';
+  return {
+    ...customStartFolder,
+    [platform]: sanitized
   };
 };

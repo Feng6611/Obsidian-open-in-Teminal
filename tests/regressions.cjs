@@ -74,11 +74,53 @@ test('terminal executable rejects empty and control characters', () => {
   assert.equal(settings.normalizeSettings({terminalApp:{linux:'ok\nbad'}}).terminalApp.linux, '');
   assert.equal(settings.setCurrentTerminalApp({}, 'xte\rm').linux, '');
 });
+test('startFolder migration and per-platform customStartFolder normalization', () => {
+  const migrated = settings.normalizeSettings({ openAtCurrentNoteFolder: true });
+  assert.equal(migrated.startFolder, 'note');
+  assert.equal('openAtCurrentNoteFolder' in migrated, false);
+  assert.equal(settings.normalizeSettings({}).startFolder, 'vault');
+  assert.equal(settings.normalizeSettings({ startFolder: 'custom' }).startFolder, 'custom');
+  assert.equal(settings.normalizeSettings({ startFolder: 'garbage', openAtCurrentNoteFolder: true }).startFolder, 'note');
+  assert.equal(settings.normalizeSettings({ startFolder: 'garbage' }).startFolder, 'vault');
+
+  const synced = settings.normalizeSettings({
+    customStartFolder: { macos: '  ~/Projects  ', win: 123, linux: 'bad\npath' }
+  });
+  assert.equal(synced.customStartFolder.macos, '~/Projects');
+  assert.equal(settings.getCurrentCustomStartFolder(synced.customStartFolder), '');
+  assert.equal(settings.getCurrentCustomStartFolder({ linux: 42 }), '');
+  assert.deepEqual(
+    settings.setCurrentCustomStartFolder(synced.customStartFolder, '  ~/Work  '),
+    { macos: '~/Projects', linux: '~/Work' }
+  );
+  assert.equal(settings.setCurrentCustomStartFolder({}, 'bad\0path').linux, '');
+  assert.equal(settings.setCurrentCustomStartFolder({}, '   ').linux, '');
+});
 const context = require('../src/note-context.ts');
 test('note context follows launch directory and preserves whitespace', () => {
   const value = {...settings.DEFAULT_SETTINGS, enableNoteContext:true, promptPrefix:'Read (', promptSuffix:')\nThen plan.'};
-  assert.equal(context.buildNotePrompt(value,'Projects/A/note.md'),'Read (Projects/A/note.md)\nThen plan.');
-  assert.equal(context.buildNotePrompt({...value,openAtCurrentNoteFolder:true},'Projects/A/note.md'),'Read (note.md)\nThen plan.');
+  const vaultRoot = path.join(os.tmpdir(), 'test-vault');
+  const notePath = 'Projects/A/note.md';
+  assert.equal(
+    context.buildNotePrompt(value, context.resolveNoteDisplayPath(vaultRoot, vaultRoot, notePath)),
+    'Read (Projects/A/note.md)\nThen plan.'
+  );
+  assert.equal(
+    context.buildNotePrompt(value, context.resolveNoteDisplayPath(vaultRoot, path.join(vaultRoot, 'Projects/A'), notePath)),
+    'Read (note.md)\nThen plan.'
+  );
+  assert.equal(
+    context.resolveNoteDisplayPath(vaultRoot, path.join(os.tmpdir(), 'outside'), notePath),
+    path.resolve(vaultRoot, notePath)
+  );
+  assert.equal(
+    context.resolveNoteDisplayPath(vaultRoot, os.tmpdir(), notePath),
+    'test-vault/Projects/A/note.md'
+  );
+  assert.equal(
+    context.resolveNoteDisplayPath(vaultRoot, vaultRoot, '..archive/note.md'),
+    '..archive/note.md'
+  );
   assert.equal(context.buildNotePrompt(value),undefined);
   assert.equal(context.buildNotePrompt({...value,enableNoteContext:false},'note.md'),undefined);
   for(const tool of ['claude','codex','agent']) assert.deepEqual(context.promptArguments(tool,'--help'),['--','--help']);
@@ -90,17 +132,45 @@ const root = fs.mkdtempSync(path.join(os.tmpdir(), 'terminal-regression-'));
 try {
   const vault = path.join(root, process.platform === 'win32' ? 'My Vault & %PATH% !wow! $HOME \'quote\' 中文 Alice’s' : 'My Vault $(printf CHANGED) `printf BAD` "quote" \'single\' $HOME');
   fs.mkdirSync(vault);
-  test('note-folder cwd stays inside the vault', () => {
+  const customAbs = path.join(root, 'custom-abs');
+  const customRel = path.join(vault, 'rel-sub');
+  const fakeHome = path.join(root, 'home');
+  const homeSub = path.join(fakeHome, 'x');
+  const outsideFile = path.join(root, 'not-a-dir.txt');
+  fs.mkdirSync(customAbs);
+  fs.mkdirSync(customRel);
+  fs.mkdirSync(homeSub, { recursive: true });
+  fs.writeFileSync(outsideFile, 'file');
+  test('launch path resolves vault, note and custom folders with fallback warnings', () => {
     const { resolveLaunchPath } = require('../src/paths.ts');
-    assert.equal(resolveLaunchPath(vault, false, 'Notes'), path.resolve(vault));
-    assert.equal(resolveLaunchPath(vault, true, null), path.resolve(vault));
-    assert.equal(resolveLaunchPath(vault, true, 'Notes/Project'), path.resolve(vault, 'Notes/Project'));
-    assert.equal(resolveLaunchPath(vault, true, '..archive'), path.resolve(vault, '..archive'));
-    assert.equal(resolveLaunchPath(vault, true, '..archive/Notes'), path.resolve(vault, '..archive/Notes'));
-    assert.equal(resolveLaunchPath(vault, true, '.'), path.resolve(vault));
-    assert.equal(resolveLaunchPath(vault, true, '../escape'), path.resolve(vault));
-    assert.equal(resolveLaunchPath(vault, true, '/tmp'), path.resolve(vault));
-    assert.equal(resolveLaunchPath(vault, true, 'Notes/../../escape'), path.resolve(vault));
+    assert.deepEqual(resolveLaunchPath(vault, 'vault', 'Notes', customAbs, fakeHome), { path: path.resolve(vault) });
+    assert.deepEqual(resolveLaunchPath(vault, 'note', null, '', fakeHome), { path: path.resolve(vault) });
+    assert.deepEqual(resolveLaunchPath(vault, 'note', 'Notes/Project', '', fakeHome), { path: path.resolve(vault, 'Notes/Project') });
+    assert.deepEqual(resolveLaunchPath(vault, 'note', '..archive', '', fakeHome), { path: path.resolve(vault, '..archive') });
+    assert.deepEqual(resolveLaunchPath(vault, 'note', '..archive/Notes', '', fakeHome), { path: path.resolve(vault, '..archive/Notes') });
+    assert.deepEqual(resolveLaunchPath(vault, 'note', '.', '', fakeHome), { path: path.resolve(vault) });
+    assert.deepEqual(resolveLaunchPath(vault, 'note', '../escape', '', fakeHome), { path: path.resolve(vault) });
+    assert.deepEqual(resolveLaunchPath(vault, 'note', '/tmp', '', fakeHome), { path: path.resolve(vault) });
+    assert.deepEqual(resolveLaunchPath(vault, 'note', 'Notes/../../escape', '', fakeHome), { path: path.resolve(vault) });
+
+    assert.deepEqual(resolveLaunchPath(vault, 'custom', null, customAbs, fakeHome), { path: path.resolve(customAbs) });
+    assert.deepEqual(resolveLaunchPath(vault, 'custom', null, 'rel-sub', fakeHome), { path: path.resolve(customRel) });
+    assert.deepEqual(resolveLaunchPath(vault, 'custom', null, '../custom-abs', fakeHome), { path: path.resolve(customAbs) });
+    assert.deepEqual(resolveLaunchPath(vault, 'custom', null, '~/x', fakeHome), { path: path.resolve(homeSub) });
+    assert.deepEqual(resolveLaunchPath(vault, 'custom', null, '~', fakeHome), { path: path.resolve(fakeHome) });
+
+    const blank = resolveLaunchPath(vault, 'custom', null, '   ', fakeHome);
+    assert.equal(blank.path, path.resolve(vault));
+    assert.match(blank.warning, /not set/i);
+
+    const missingPath = path.join(root, 'does-not-exist');
+    const missing = resolveLaunchPath(vault, 'custom', null, missingPath, fakeHome);
+    assert.equal(missing.path, path.resolve(vault));
+    assert(missing.warning.includes(missingPath), missing.warning);
+
+    const fileResult = resolveLaunchPath(vault, 'custom', null, outsideFile, fakeHome);
+    assert.equal(fileResult.path, path.resolve(vault));
+    assert(fileResult.warning.includes(outsideFile), fileResult.warning);
   });
   const capture = path.join(root,'capture.cjs');
   fs.writeFileSync(capture,'console.log(JSON.stringify({cwd:process.cwd(),args:process.argv.slice(2)}))');
