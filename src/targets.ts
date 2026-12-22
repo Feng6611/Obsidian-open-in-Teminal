@@ -7,6 +7,7 @@ export type OptionalTargetSettingKey =
   | 'enableCursor'
   | 'enableGemini'
   | 'enableOpencode'
+  | 'enableRovo'
   | 'enableGitCommitPush'
   | 'enableGitPull';
 
@@ -80,6 +81,14 @@ export const optionalLaunchTargets: readonly OptionalLaunchTarget[] = [
     toolCommand: 'opencode',
     settingKey: 'enableOpencode',
     settingLabel: 'OpenCode'
+  },
+  {
+    id: 'open-rovo',
+    commandName: 'Open in Rovo CLI',
+    action: 'terminal',
+    toolCommand: 'rovo',
+    settingKey: 'enableRovo',
+    settingLabel: 'Rovo CLI'
   },
   {
     id: 'git-commit-push',

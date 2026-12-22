@@ -127,6 +127,10 @@ test('note context follows launch directory and preserves whitespace', () => {
   assert.deepEqual(context.promptArguments('copilot','--help'),['--interactive=--help']);
   assert.deepEqual(context.promptArguments('gemini','--help'),['--prompt-interactive=--help']);
   assert.deepEqual(context.promptArguments('opencode','--help'),['--prompt=--help']);
+  assert.deepEqual(context.promptArguments('rovo'),['run']);
+  for(const prompt of ['Review My Notes/日程.md','--help']) {
+    assert.deepEqual(context.promptArguments('rovo',prompt),['run','--',prompt]);
+  }
 });
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'terminal-regression-'));
 try {

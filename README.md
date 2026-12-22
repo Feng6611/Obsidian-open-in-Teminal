@@ -31,7 +31,7 @@ Your vault is a folder of Markdown files, which is exactly what coding agents an
 ## Features
 
 - **Open the vault in your terminal**: one command opens your terminal at the vault root, the active note's folder, or a custom start folder.
-- **Launch coding agents in your vault**: dedicated commands for Claude Code, Codex CLI, GitHub Copilot, Cursor CLI, Gemini CLI and OpenCode. Turn on only the ones you use.
+- **Launch coding agents in your vault**: dedicated commands for Claude Code, Codex CLI, GitHub Copilot, Cursor CLI, Gemini CLI, OpenCode and Rovo CLI. Turn on only the ones you use.
 - **Pass the active note to your agent**: optionally include the current note path in the prompt, with your own prefix and suffix text and a live preview.
 - **One-command Git**: `Git: commit and push` and `Git: pull` run from the vault root.
 - **Cross-platform**: sensible defaults for macOS, Windows (including WSL) and Linux, stored per platform so a synced vault works on every machine.
@@ -71,6 +71,7 @@ Requires Obsidian 1.5.0 or later, desktop only. Agent and Git commands need the 
 | **Open in Cursor cli** | Runs `agent` |
 | **Open in Gemini cli** | Runs `gemini` |
 | **Open in OpenCode** | Runs `opencode` |
+| **Open in Rovo CLI** | Runs [`rovo run`](https://community.atlassian.com/forums/discussion/3315222/introducing-rovo-cli-beta) interactively, or runs a single instruction when a note prompt is supplied |
 | **Git: commit and push** | Runs `git add . && git commit -m "<default message>" && git push` |
 | **Git: pull** | Runs `git pull` |
 
