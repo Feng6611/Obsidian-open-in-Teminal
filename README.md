@@ -71,7 +71,7 @@ Requires Obsidian 1.5.0 or later, desktop only. Agent and Git commands need the 
 | **Open in Cursor cli** | Runs `agent` |
 | **Open in Gemini cli** | Runs `gemini` |
 | **Open in OpenCode** | Runs `opencode` |
-| **Open in Rovo CLI** | Runs [`rovo run`](https://community.atlassian.com/forums/discussion/3315222/introducing-rovo-cli-beta) interactively, or runs a single instruction when a note prompt is supplied |
+| **Open in Rovo CLI** | Runs [`rovo run`](https://community.atlassian.com/forums/discussion/3315222/introducing-rovo-cli-beta) interactively, or runs a single non-interactive instruction when a note prompt is supplied (macOS, Linux and WSL only) |
 | **Git: commit and push** | Runs `git add . && git commit -m "<default message>" && git push` |
 | **Git: pull** | Runs `git pull` |
 
@@ -95,7 +95,7 @@ Except for **Open in terminal**, every command stays off until you enable it in 
 ## Platform notes
 
 - **macOS**: Terminal and iTerm are fully supported. Coding agents launch through a temporary `.command` script in a login shell; other terminal emulators must be able to open `.command` files.
-- **Windows**: Command Prompt, Windows PowerShell, PowerShell 7, Windows Terminal and Tabby, with or without WSL.
+- **Windows**: Command Prompt, Windows PowerShell, PowerShell 7, Windows Terminal and Tabby, with or without WSL. Rovo CLI requires WSL on Windows; its native Windows launcher is not supported.
 - **Linux**: requires Bash. GNOME Terminal and terminals that accept the `-e` flag work out of the box.
 
 ## FAQ

@@ -1,3 +1,4 @@
+import { Platform } from 'obsidian';
 import type { OpenInTerminalSettings } from './settings';
 
 export type OptionalTargetSettingKey =
@@ -124,5 +125,8 @@ export const isTargetEnabled = (
   if (!target.settingKey) {
     return true;
   }
+  // Atlassian's native Windows installer exposes a .cmd shim. The launcher
+  // deliberately rejects unknown batch wrappers to preserve argv boundaries.
+  if (target.id === 'open-rovo' && Platform.isWin && !settings.enableWslOnWindows) return false;
   return settings[target.settingKey];
 };

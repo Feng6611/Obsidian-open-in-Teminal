@@ -326,6 +326,16 @@ try {
       }
       assert.equal(launcher.buildLaunchCommand('wt.exe','relative/path',undefined,{useWslOnWindows:true}),null);
     });
+    test('Rovo WSL command retains explicit run and literal note prompt', () => {
+      const prompt='--review My notes/日程.md';
+      const launch=launcher.buildLaunchCommand('powershell.exe','C:\\My Vault', {kind:'tool',executable:'rovo',args:context.promptArguments('rovo',prompt)}, {useWslOnWindows:true});
+      try {
+        const script=fs.readFileSync(launchParts(launch).file,'utf8');
+        const encoded=script.match(/\$arguments = .*FromBase64String\('([^']*)'\)/)[1];
+        const args=Buffer.from(encoded,'base64').toString('utf8');
+        assert(args.includes("'rovo' 'run' '--' '--review My notes/日程.md'"), args);
+      } finally { launch.cleanup(); }
+    });
     const probe=launcher.buildGitProbe('\\\\wsl.localhost\\Ubuntu\\home\\user\\My Vault',true);
     assert.deepEqual(probe.args,['--distribution','Ubuntu','--cd','/home/user/My Vault','--exec','git','rev-parse','--is-inside-work-tree']);
     const drive=launcher.buildGitProbe('C:\\My Vault',true);

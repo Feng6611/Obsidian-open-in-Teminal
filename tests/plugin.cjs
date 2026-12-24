@@ -80,6 +80,14 @@ async function main() {
   rovo.checkCallback(false);
   assert(rovoLaunch.args.at(-1).includes("\n'rovo' 'run' '--' '--review note.md with care'\n"));
 
+  Object.assign(platform,{isWin:true,isLinux:false});
+  assert.equal(rovo.checkCallback(true),false,'native Windows must not offer the unsupported Rovo shim');
+  assert.equal(rovo.checkCallback(false),false,'native Windows must not launch Rovo');
+  plugin.pluginSettings.enableWslOnWindows=true;
+  assert.equal(rovo.checkCallback(true),true,'Rovo is available with WSL');
+  Object.assign(platform,{isWin:false,isLinux:true});
+  plugin.pluginSettings.enableWslOnWindows=false;
+
   const customDir=fs.mkdtempSync(path.join(os.tmpdir(),'oit-custom-'));
   try {
     plugin.pluginSettings=settings.normalizeSettings({startFolder:'custom',customStartFolder:{linux:customDir},enableNoteContext:true,enableClaude:true});
