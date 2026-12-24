@@ -23,6 +23,7 @@ export const buildNotePrompt = (
 };
 
 export const promptArguments = (tool: string, prompt?: string): string[] => {
+  if (tool === 'rovo') return prompt === undefined ? ['run'] : ['run', '--', prompt];
   if (prompt === undefined) return [];
   if (tool === 'gemini') return [`--prompt-interactive=${prompt}`];
   if (tool === 'copilot') return [`--interactive=${prompt}`];

@@ -1,3 +1,4 @@
+import { Platform } from 'obsidian';
 import type { OpenInTerminalSettings } from './settings';
 
 export type OptionalTargetSettingKey =
@@ -7,6 +8,7 @@ export type OptionalTargetSettingKey =
   | 'enableCursor'
   | 'enableGemini'
   | 'enableOpencode'
+  | 'enableRovo'
   | 'enableGitCommitPush'
   | 'enableGitPull';
 
@@ -82,6 +84,14 @@ export const optionalLaunchTargets: readonly OptionalLaunchTarget[] = [
     settingLabel: 'OpenCode'
   },
   {
+    id: 'open-rovo',
+    commandName: 'Open in Rovo CLI',
+    action: 'terminal',
+    toolCommand: 'rovo',
+    settingKey: 'enableRovo',
+    settingLabel: 'Rovo CLI'
+  },
+  {
     id: 'git-commit-push',
     commandName: 'Git: commit and push',
     action: 'git',
@@ -115,5 +125,8 @@ export const isTargetEnabled = (
   if (!target.settingKey) {
     return true;
   }
+  // Atlassian's native Windows installer exposes a .cmd shim. The launcher
+  // deliberately rejects unknown batch wrappers to preserve argv boundaries.
+  if (target.id === 'open-rovo' && Platform.isWin && !settings.enableWslOnWindows) return false;
   return settings[target.settingKey];
 };

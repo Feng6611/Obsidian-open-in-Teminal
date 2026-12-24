@@ -24,6 +24,7 @@ export interface OpenInTerminalSettings {
   enableCursor: boolean;
   enableGemini: boolean;
   enableOpencode: boolean;
+  enableRovo: boolean;
   enableWslOnWindows: boolean;
   enableGitCommitPush: boolean;
   enableGitPull: boolean;
@@ -110,6 +111,7 @@ export const DEFAULT_SETTINGS: OpenInTerminalSettings = {
   enableCursor: false,
   enableGemini: false,
   enableOpencode: false,
+  enableRovo: false,
   enableWslOnWindows: false,
   enableGitCommitPush: false,
   enableGitPull: false,
@@ -196,6 +198,7 @@ export const normalizeSettings = (stored: unknown): OpenInTerminalSettings => {
     enableCursor: readBoolean(source.enableCursor, DEFAULT_SETTINGS.enableCursor),
     enableGemini: readBoolean(source.enableGemini, DEFAULT_SETTINGS.enableGemini),
     enableOpencode: readBoolean(source.enableOpencode, DEFAULT_SETTINGS.enableOpencode),
+    enableRovo: readBoolean(source.enableRovo, DEFAULT_SETTINGS.enableRovo),
     enableWslOnWindows: readBoolean(
       source.enableWslOnWindows,
       DEFAULT_SETTINGS.enableWslOnWindows

@@ -100,7 +100,7 @@ export class OpenInTerminalSettingTab extends PluginSettingTab {
     }];
     if (Platform.isMacOS) definitions.push(toggle('Reuse existing terminal instance', 'Open a new window in the running app instead of a separate application instance.', 'reuseExistingMacApp'));
     if (Platform.isWin) definitions.push(toggle('Use WSL for commands', 'Run CLI tools and Git inside WSL on Windows.', 'enableWslOnWindows'));
-    definitions.push(toggle('Include current note in prompt', 'Start an interactive CLI session with the current note path and your instructions. The CLI may begin responding immediately.', 'enableNoteContext'));
+    definitions.push(toggle('Include current note in prompt', 'Launch the CLI with the current note path and your instructions. It may begin responding immediately; Rovo runs a single non-interactive instruction.', 'enableNoteContext'));
     for (const [key,name] of [['promptPrefix','Prompt prefix'],['promptSuffix','Prompt suffix']] as const) {
       definitions.push({name,desc:'Whitespace is preserved exactly.',render:row => {
         row.addTextArea(control => control.setValue(settings[key]).onChange(async value => {
@@ -118,7 +118,7 @@ export class OpenInTerminalSettingTab extends PluginSettingTab {
       }));
     }});
     for (const target of optionalLaunchTargets) {
-      definitions.push({name:`Enable ${target.settingLabel}`,desc:`Show “${target.commandName}” in the command palette.`,render:row => {
+      definitions.push({name:`Enable ${target.settingLabel}`,desc:target.id === 'open-rovo' ? `Show “${target.commandName}” on macOS, Linux, or Windows with WSL enabled. Native Windows is not supported; note prompts run non-interactively.` : `Show “${target.commandName}” in the command palette.`,render:row => {
         row.addToggle(control => control.setValue(settings[target.settingKey]).onChange(async value => {
           settings[target.settingKey]=value;
           await this.plugin.saveSettings();

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.13.0
+
+- Add an optional Open in Rovo CLI command for macOS, Linux and Windows with WSL (#24, @sraizada42).
+- Launch Rovo interactively without note context, or run a single non-interactive instruction when a note prompt is supplied.
+- Keep the native Windows Rovo command unavailable until its batch launcher can be supported safely.
+
 ## 0.12.0
 
 - Add a Start folder setting with Vault root, Current note's folder and Custom folder options (#23).

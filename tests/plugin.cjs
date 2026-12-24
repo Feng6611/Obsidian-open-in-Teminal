@@ -67,6 +67,27 @@ async function main() {
   const git=plugin.composeLaunchCommand({kind:'git',action:'pull'},true);
   assert.equal(git.cwd,os.tmpdir(),'Git must remain at vault root');
 
+  const rovo=plugin.commands.find(c=>c.id==='open-rovo');
+  assert(rovo,'Rovo CLI command must be registered');
+  assert.equal(rovo.checkCallback(true),false);
+  plugin.pluginSettings=settings.normalizeSettings({enableRovo:true,startFolder:'note'});
+  let rovoLaunch;
+  plugin.runLaunchCommand=build=>{rovoLaunch=build();};
+  assert.equal(rovo.checkCallback(false),true);
+  assert.equal(rovoLaunch.cwd,path.join(os.tmpdir(),'Projects'));
+  assert(rovoLaunch.args.at(-1).includes("\n'rovo' 'run'\n"));
+  Object.assign(plugin.pluginSettings,{enableNoteContext:true,promptPrefix:'--review ',promptSuffix:' with care'});
+  rovo.checkCallback(false);
+  assert(rovoLaunch.args.at(-1).includes("\n'rovo' 'run' '--' '--review note.md with care'\n"));
+
+  Object.assign(platform,{isWin:true,isLinux:false});
+  assert.equal(rovo.checkCallback(true),false,'native Windows must not offer the unsupported Rovo shim');
+  assert.equal(rovo.checkCallback(false),false,'native Windows must not launch Rovo');
+  plugin.pluginSettings.enableWslOnWindows=true;
+  assert.equal(rovo.checkCallback(true),true,'Rovo is available with WSL');
+  Object.assign(platform,{isWin:false,isLinux:true});
+  plugin.pluginSettings.enableWslOnWindows=false;
+
   const customDir=fs.mkdtempSync(path.join(os.tmpdir(),'oit-custom-'));
   try {
     plugin.pluginSettings=settings.normalizeSettings({startFolder:'custom',customStartFolder:{linux:customDir},enableNoteContext:true,enableClaude:true});
@@ -95,6 +116,7 @@ async function main() {
     const names=definitions.map(d=>d.name);
     assert.equal(new Set(names).size,names.length);
     assert.equal(names.includes('Start folder'),true);
+    assert.equal(names.includes('Enable Rovo CLI'),true);
     assert.equal(names.includes('Custom folder'),true);
     assert.equal(names.includes('Use WSL for commands'),state==='win');
     assert.equal(names.includes('Reuse existing terminal instance'),state==='macos');
